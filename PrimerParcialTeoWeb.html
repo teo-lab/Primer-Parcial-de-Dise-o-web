@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Parcial DiseñoWeb</title>
+    <link rel='stylesheet' href='https://code.jquery.com/ui/1.11.1/themes/smoothness/jquery-ui.css'>
+    <link rel='stylesheet' href='style.css'>
+
+    <script src='https://code.jquery.com/jquery-1.12.4.js'></script>
+    <script src='https://code.jquery.com/ui/1.12.1/jquery-ui.js'></script>
+    <script>
+        const url = 'https://jsonplaceholder.typicode.com/photos'
+
+        
+        window.onload = function () {
+            $('#popUp').hide()
+            getObjects()
+        }
+
+        //PROMESAS//
+
+        function loadObjects() {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest()
+                request.open('GET', url) //METODO GET
+                request.responseType = 'json'
+                request.onload = function () {
+                    if (request.status == 200) {
+                        resolve(request.response)
+                    } else {
+                        reject(Error(request.statusText))
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Error: unexpected network error.'))
+                }
+                request.send()
+            })
+        }
+
+        function addObject() {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest()
+                request.open('POST', url)   //METODO POST
+                request.setRequestHeader('Content-Type', 'application/json')
+                var object = JSON.stringify({
+                    'albumId': parseInt(document.getElementById('albumId').value),
+                    'title': document.getElementById('title').value,
+                    'url': document.getElementById('url').value,
+                    'thumbnailUrl': document.getElementById('thumbnailUrl').value
+                })
+                request.onload = function () {
+                    if (request.status == 201) {
+                        resolve(request.response)
+                    } else {
+                        reject(Error(request.statusText))
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Error: unexpected network error.'))
+                }
+                request.send(object)
+            })
+        }
+
+        function removeObject(id) {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest()
+                request.open('DELETE', url + `/${id}`) //METODO DELETE
+                request.onload = function () {
+                    if (request.status == 200) {
+                        resolve(request.response)
+                    } else {
+                        reject(Error(request.statusText))
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Error: unexpected network error.'))
+                }
+                request.send()
+            })
+        }
+
+        function modifyObject() {
+            return new Promise(function (resolve, reject) {
+                var request = new XMLHttpRequest()
+                request.open('PATCH', url + `/${document.getElementsByName('id2')[0].value}`) //METODO PATCH
+                request.setRequestHeader('Content-Type', 'application/json')
+                var object = JSON.stringify({
+                    'albumId': parseInt(document.getElementsByName('albumId2')[0].value),
+                    'title': document.getElementsByName('title2')[0].value,
+                    'url': document.getElementsByName('url2')[0].value,
+                    'thumbnailUrl': document.getElementsByName('thumbnailUrl2')[0].value
+                })
+                request.onload = function () {
+                    if (request.status == 200) {
+                        resolve(request.response)
+                    } else {
+                        reject(Error(request.statusText))
+                    }
+                }
+                request.onerror = function () {
+                    reject(Error('Error: unexpected network error.'))
+                }
+                request.send(object)
+            })
+        }
+
+        //FUNCIONES QUE CONSUMEN LAS PROMESAS//
+
+        function getObjects() {
+            loadObjects().then(response => {
+                var tbody = document.querySelector('tbody')
+                tbody.innerHTML = ''
+                response.forEach(object => {
+                    insertTr(object)
+                })
+            }).catch(reason => {
+                console.error(reason)
+            })
+        }
+
+        function saveObject() {
+            if (document.getElementById('albumId').value.trim() !== '' &&
+                document.getElementById('title').value.trim() !== '') {
+                addObject().then((response) => {
+                    var object = JSON.parse(response)
+                    var filas = document.querySelectorAll('tbody tr').length
+                    object.id = filas + 1
+                    insertTr(object)
+                }).catch(reason => {
+                    console.error(reason)
+                })
+            }
+        }
+
+        function deleteObject(object) {
+            removeObject(object.id).then(() => {
+                var rows = document.querySelectorAll('tr')
+                rows.forEach(row => {
+                    if (parseInt(row.getAttribute('id')) === parseInt(object.id)) {
+                        row.remove()
+                        clearInputs()
+                    }
+                })
+            }).catch(reason => {
+                console.error(reason)
+            })
+        }
+
+        function updateObject() {
+            if (document.getElementsByName('title2')[0].value.trim() !== '' &&
+                document.getElementsByName('albumId2')[0].value.trim() !== '') {
+                modifyObject().then(() => {
+                    var rows = document.querySelectorAll('tr')
+                    rows.forEach(row => {
+                        if (row.getAttribute('id') === document.getElementsByName('id2')[0].value) {
+                            var object = JSON.stringify({
+                                'id': document.getElementsByName('id2')[0].value,
+                                'albumId': document.getElementsByName('albumId2')[0].value,
+                                'title': document.getElementsByName('title2')[0].value,
+                                'url': document.getElementsByName('url2')[0].value,
+                                'thumbnailUrl': document.getElementsByName('thumbnailUrl2')[0].value
+                            })
+                            row.childNodes[1].innerHTML = document.getElementsByName('albumId2')[0].value
+                            row.childNodes[2].innerHTML = document.getElementsByName('title2')[0].value
+                            row.childNodes[3].innerHTML = document.getElementsByName('url2')[0].value
+                            row.childNodes[4].innerHTML = document.getElementsByName('thumbnailUrl2')[0].value
+                            row.childNodes[5].innerHTML = `<button onclick='viewObject(${object})'>VIEW</button>`
+                            row.childNodes[6].innerHTML = `<button onclick='deleteObject(${object})'>DELETE</button>`
+                        }
+                    })
+                    $('#popUp').dialog('close')
+                    clearInputs()
+                }).catch(reason => {
+                    console.error(reason)
+                })
+            }
+        }
+
+        //FUNCIONES DE AGREGADO//
+
+        function insertTr(object) {
+            var tbody = document.querySelector('tbody')
+            var row = tbody.insertRow()
+            row.setAttribute('id', object.id)
+
+            row.insertCell().innerHTML = object.id
+            row.insertCell().innerHTML = object.albumId
+            row.insertCell().innerHTML = object.title
+            row.insertCell().innerHTML = object.url
+            row.insertCell().innerHTML = `<img src='${object.thumbnailUrl}' />`
+
+            var objectJSON = JSON.stringify({
+                'id': object.id,
+                'albumId': object.albumId,
+                'title': object.title,
+                'url': object.url,
+                'thumbnailUrl': object.thumbnailUrl
+            })
+
+            row.insertCell().innerHTML = `<button onclick='viewObject(${objectJSON})'>VIEW</button>`
+            row.insertCell().innerHTML = `<button onclick='deleteObject(${objectJSON})'>DELETE</button>`
+
+            clearInputs()
+        }
+
+        function viewObject(object) {
+            document.getElementsByName('id2')[0].value = object.id
+            document.getElementsByName('albumId2')[0].value = object.albumId
+            document.getElementsByName('title2')[0].value = object.title
+            document.getElementsByName('url2')[0].value = object.url
+            document.getElementsByName('thumbnailUrl2')[0].value = object.thumbnailUrl
+            $('#popUp').dialog({
+                closeText: '',
+                width: 500,
+                height: 380
+            }).css('font-size', '15px')
+        }
+
+        function clearInputs() {
+            document.getElementById('albumId').value = ''
+            document.getElementById('title').value = ''
+            document.getElementById('url').value = ''
+            document.getElementById('thumbnailUrl').value = ''
+            document.getElementById('albumId').focus()
+        }
+    </script>
+</head>
+
+<body>
+
+    <table style='border: 1px solid; border-collapse: collapse;'>
+        <thead>
+            <tr>
+                <th style='text-align: left; padding: 4px 8px;'>ID</th>
+                <th style='text-align: left; padding: 4px 8px;'>Album ID</th>
+                <th style='text-align: left; padding: 4px 8px;'>Title</th>
+                <th style='text-align: left; padding: 4px 8px;'>URL</th>
+                <th style='text-align: left; padding: 4px 8px;'>Thumbnail URL</th>
+                <th colspan='2'></th>
+            </tr>
+        </thead>
+        <tbody>
+        </tbody>
+        <tfoot>
+            <tr>
+                <td></td>
+                <td><input id='albumId' type='number' placeholder='Album ID' required autofocus /></td>
+                <td><input id='title' placeholder='Title' required /></td>
+                <td><input id='url' placeholder='URL' required /></td>
+                <td><input id='thumbnailUrl' placeholder='Thumbnail URL' required /></td>
+                <td colspan='2' style='text-align: center'>
+                    <button onclick='saveObject()'>ADD</button>
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div id='popUp' style='overflow-x: hidden'>
+        <table>
+            <tr>
+                <td><label style='font-weight: bold'>ID</label></td>
+                <td><input name='id2' style='text-align: right' readonly /></td>
+            </tr>
+            <tr>
+                <td><label style='font-weight: bold'>Album ID</label></td>
+                <td><input name='albumId2' style='text-align: right' /></td>
+            </tr>
+            <tr>
+                <td><label style='font-weight: bold'>Title</label></td>
+                <td><input name='title2' style='text-align: right' /></td>
+            </tr>
+            <tr>
+                <td><label style='font-weight: bold'>URL</label></td>
+                <td><input name='url2' style='text-align: right' /></td>
+            </tr>
+            <tr>
+                <td><label style='font-weight: bold'>Thumbnail URL</label></td>
+                <td><input name='thumbnailUrl2' style='text-align: right' /></td>
+            </tr>
+            <tr>
+                <td colspan='2' style='text-align: center'>
+                    <button onclick='updateObject()'>UPDATE</button>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+</body>
+
+</html>
